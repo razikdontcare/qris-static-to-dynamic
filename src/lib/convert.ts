@@ -14,15 +14,7 @@ export default function staticToDynamic(
   if (idx01 >= 0) {
     entries[idx01].value = "12"; // Dynamic merchant-presented
   } else {
-    // Sisipkan di awal setelah tag 00 (Payload Format Indicator)
-    // Tag 00 biasanya ada di posisi pertama. Kita sisipkan setelah tag 00.
-    // Sederhana: tambahkan di indeks 1 jika ada tag 00, else unshift.
-    const idx00 = entries.findIndex((e) => e.tag === "00");
-    if (idx00 >= 0) {
-      entries.splice(idx00 + 1, 0, { tag: "01", value: "12" });
-    } else {
-      entries.unshift({ tag: "01", value: "12" });
-    }
+    entries.push({ tag: "01", value: "12" });
   }
 
   // 2. Hapus CRC (tag 63) jika ada, akan ditambahkan ulang
@@ -36,8 +28,6 @@ export default function staticToDynamic(
     if (idx54 >= 0) {
       entries[idx54].value = amountStr;
     } else {
-      // Tambahkan tag 54 sebelum tag 63 (yang sudah dihapus) — letakkan sebelum CRC
-      // Masukkan di akhir array
       entries.push({ tag: "54", value: amountStr });
     }
   } else {
@@ -45,7 +35,10 @@ export default function staticToDynamic(
     if (idx54 >= 0) entries.splice(idx54, 1);
   }
 
-  // 4. Bangun payload tanpa CRC, hitung CRC, lalu tambahkan
+  // 4. Urutkan tag secara menaik (ascending 00 -> 62) sesuai standar EMVCo
+  entries.sort((a, b) => a.tag.localeCompare(b.tag));
+
+  // 5. Bangun payload tanpa CRC, hitung CRC, lalu tambahkan
   const payloadWithoutCRC = buildPayloadCorrect(entries);
   const payloadToHash = payloadWithoutCRC + "6304";
   const crcHex = crc16CCITT(payloadToHash);
